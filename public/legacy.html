@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI YouTube Shorts Factory — Control Center</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">AI Shorts Factory</div>
+        <div class="brand-sub">B2 · MongoDB · Bang Motion · Kokoro</div>
+      </div>
+      <nav id="nav" class="nav">
+        <button data-view="overview" class="active">1. Overview</button>
+        <button data-view="radar">2. Trend Radar</button>
+        <button data-view="categories">3. Categories</button>
+        <button data-view="approvals">4. Topic Approvals</button>
+        <button data-view="jobs">5. Jobs &amp; Stages</button>
+        <button data-view="hooks">6. Hook Lab</button>
+        <button data-view="script">7. Script &amp; Storyboard</button>
+        <button data-view="voices">8. Voice Profiles</button>
+        <button data-view="motion">9. Bang Motion</button>
+        <button data-view="packaging">10. Packaging &amp; SEO</button>
+        <button data-view="qa">11. QA &amp; Contact Sheets</button>
+        <button data-view="preview">12. Video Preview &amp; Gate</button>
+        <button data-view="retention">13. Retention Analyzer</button>
+        <button data-view="audit">14. Channel Audit</button>
+        <button data-view="calendar">15. Content Calendar</button>
+        <button data-view="costs">16. Costs &amp; Usage</button>
+        <button data-view="telegram">17. Telegram &amp; Daily Gate</button>
+        <button data-view="stories">18. Animated Stories (5-Ep)</button>
+      </nav>
+      <div class="safety-badge" id="safety-badge">Auto-Publish: DISABLED (Human Gate)</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="view-title">Overview</h1>
+        <div class="topbar-meta" id="health-pill">Checking runtime...</div>
+      </header>
+      <div id="toast" class="toast hidden"></div>
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

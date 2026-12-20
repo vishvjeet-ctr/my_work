@@ -1,0 +1,208 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: yt-factory-mongo
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { if (rs.status().ok === 1) quit(0); } catch (e) {} try { var r = rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] }); quit(r.ok === 1 ? 0 : 1); } catch (e) { quit(1); }"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: yt-factory-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  r2-local:
+    image: rustfs/rustfs:latest
+    container_name: yt-factory-r2-local
+    restart: unless-stopped
+    environment:
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_VOLUMES: "/data"
+      RUSTFS_ACCESS_KEY: ${R2_ACCESS_KEY_ID:-minioadmin}
+      RUSTFS_SECRET_KEY: ${R2_SECRET_ACCESS_KEY:-minioadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - r2_local_data:/data
+
+  worker:
+    build: .
+    container_name: yt-factory-worker
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PIPELINE_MODE: ${PIPELINE_MODE:-mock}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/yt_factory?replicaSet=rs0&directConnection=true}
+      REDIS_URL: ${DOCKER_REDIS_URL:-redis://redis:6379}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-b2}
+      B2_KEY_ID: ${B2_KEY_ID:-}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:-}
+      B2_BUCKET_NAME: ${B2_BUCKET_NAME:-syatemWork}
+      B2_ENDPOINT: ${B2_ENDPOINT:-https://s3.us-east-005.backblazeb2.com}
+      B2_REGION: ${B2_REGION:-us-east-005}
+      B2_FORCE_PATH_STYLE: ${B2_FORCE_PATH_STYLE:-true}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${DOCKER_R2_ENDPOINT:-http://r2-local:9000}
+      R2_REGION: ${R2_REGION:-auto}
+      R2_BUCKET: ${R2_BUCKET:-yt-factory-media}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-minioadmin}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-minioadmin}
+      R2_FORCE_PATH_STYLE: ${R2_FORCE_PATH_STYLE:-true}
+      WORKER_LEASE_MS: ${WORKER_LEASE_MS:-120000}
+      WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-20000}
+      OUTBOX_POLL_MS: ${OUTBOX_POLL_MS:-500}
+      RECLAIMER_POLL_MS: ${RECLAIMER_POLL_MS:-3000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
+      DAILY_SCHEDULE_CRON: ${DAILY_SCHEDULE_CRON:-0 9 * * *}
+      DAILY_TIMEZONE: ${DAILY_TIMEZONE:-Asia/Kolkata}
+      DAILY_SHORTS_TARGET: ${DAILY_SHORTS_TARGET:-1}
+      TREND_SCAN_INTERVAL_MIN: ${TREND_SCAN_INTERVAL_MIN:-120}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_WEBHOOK_PUBLIC_URL: ${TELEGRAM_WEBHOOK_PUBLIC_URL:-}
+      CONTENT_MODE: ${CONTENT_MODE:-animated_story_series}
+      DAILY_SERIES_TARGET: ${DAILY_SERIES_TARGET:-1}
+      EPISODES_PER_SERIES: ${EPISODES_PER_SERIES:-5}
+      EPISODE_MIN_DURATION_SEC: ${EPISODE_MIN_DURATION_SEC:-72}
+      EPISODE_MAX_DURATION_SEC: ${EPISODE_MAX_DURATION_SEC:-108}
+      EPISODE_TARGET_DURATION_SEC: ${EPISODE_TARGET_DURATION_SEC:-90}
+      SERIES_GENERATION_CRON: ${SERIES_GENERATION_CRON:-0 4 * * *}
+      SERIES_TIMEZONE: ${SERIES_TIMEZONE:-Asia/Kolkata}
+      SERIES_RELEASE_TIME: ${SERIES_RELEASE_TIME:-09:00}
+      SERIES_RELEASE_INTERVAL_DAYS: ${SERIES_RELEASE_INTERVAL_DAYS:-1}
+      MAX_QUEUED_SERIES: ${MAX_QUEUED_SERIES:-3}
+      SERIES_APPROVAL_MODE: ${SERIES_APPROVAL_MODE:-whole_series}
+      IMAGE_GEN_PROVIDER: ${IMAGE_GEN_PROVIDER:-fal_flux}
+      ENABLE_IMAGE_GENERATION: ${ENABLE_IMAGE_GENERATION:-false}
+      FAL_KEY: ${FAL_KEY:-}
+      YOUTUBE_AUTO_PUBLISH_AFTER_APPROVAL: ${YOUTUBE_AUTO_PUBLISH_AFTER_APPROVAL:-true}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+      YOUTUBE_REFRESH_TOKEN: ${YOUTUBE_REFRESH_TOKEN:-}
+      YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+      - ./assets:/app/assets
+
+  api:
+    build: .
+    container_name: yt-factory-api
+    profiles: ["app"]
+    restart: unless-stopped
+    command: ["node", "dist/cli/phase2Cli.js", "web", "--port", "3100"]
+    ports:
+      - "3100:3100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PIPELINE_MODE: ${PIPELINE_MODE:-mock}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/yt_factory?replicaSet=rs0&directConnection=true}
+      REDIS_URL: ${DOCKER_REDIS_URL:-redis://redis:6379}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-b2}
+      B2_KEY_ID: ${B2_KEY_ID:-}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:-}
+      B2_BUCKET_NAME: ${B2_BUCKET_NAME:-syatemWork}
+      B2_ENDPOINT: ${B2_ENDPOINT:-https://s3.us-east-005.backblazeb2.com}
+      B2_REGION: ${B2_REGION:-us-east-005}
+      B2_FORCE_PATH_STYLE: ${B2_FORCE_PATH_STYLE:-true}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${DOCKER_R2_ENDPOINT:-http://r2-local:9000}
+      R2_REGION: ${R2_REGION:-auto}
+      R2_BUCKET: ${R2_BUCKET:-yt-factory-media}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-minioadmin}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-minioadmin}
+      R2_FORCE_PATH_STYLE: ${R2_FORCE_PATH_STYLE:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
+      DAILY_SCHEDULE_CRON: ${DAILY_SCHEDULE_CRON:-0 9 * * *}
+      DAILY_TIMEZONE: ${DAILY_TIMEZONE:-Asia/Kolkata}
+      DAILY_SHORTS_TARGET: ${DAILY_SHORTS_TARGET:-1}
+      TREND_SCAN_INTERVAL_MIN: ${TREND_SCAN_INTERVAL_MIN:-120}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_WEBHOOK_PUBLIC_URL: ${TELEGRAM_WEBHOOK_PUBLIC_URL:-}
+      CONTENT_MODE: ${CONTENT_MODE:-animated_story_series}
+      DAILY_SERIES_TARGET: ${DAILY_SERIES_TARGET:-1}
+      EPISODES_PER_SERIES: ${EPISODES_PER_SERIES:-5}
+      EPISODE_MIN_DURATION_SEC: ${EPISODE_MIN_DURATION_SEC:-72}
+      EPISODE_MAX_DURATION_SEC: ${EPISODE_MAX_DURATION_SEC:-108}
+      EPISODE_TARGET_DURATION_SEC: ${EPISODE_TARGET_DURATION_SEC:-90}
+      SERIES_GENERATION_CRON: ${SERIES_GENERATION_CRON:-0 4 * * *}
+      SERIES_TIMEZONE: ${SERIES_TIMEZONE:-Asia/Kolkata}
+      SERIES_RELEASE_TIME: ${SERIES_RELEASE_TIME:-09:00}
+      SERIES_RELEASE_INTERVAL_DAYS: ${SERIES_RELEASE_INTERVAL_DAYS:-1}
+      MAX_QUEUED_SERIES: ${MAX_QUEUED_SERIES:-3}
+      SERIES_APPROVAL_MODE: ${SERIES_APPROVAL_MODE:-whole_series}
+      IMAGE_GEN_PROVIDER: ${IMAGE_GEN_PROVIDER:-fal_flux}
+      ENABLE_IMAGE_GENERATION: ${ENABLE_IMAGE_GENERATION:-false}
+      FAL_KEY: ${FAL_KEY:-}
+      YOUTUBE_AUTO_PUBLISH_AFTER_APPROVAL: ${YOUTUBE_AUTO_PUBLISH_AFTER_APPROVAL:-true}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+      YOUTUBE_REFRESH_TOKEN: ${YOUTUBE_REFRESH_TOKEN:-}
+      YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
+    volumes:
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+      - ./assets:/app/assets
+      - ./public:/app/public
+
+volumes:
+  mongo_data:
+  redis_data:
+  r2_local_data:

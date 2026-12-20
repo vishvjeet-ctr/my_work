@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Agent Universe — 3D Virtual Office HQ</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="hq-body">
+  <a href="#hq-stage-wrap" class="visually-hidden">Skip to 3D Virtual Office</a>
+
+  <!-- Primary Full-Viewport 3D Virtual Office Stage -->
+  <div id="hq-viewport" class="hq-viewport">
+    <main id="hq-stage-wrap" class="hq-stage-wrap" tabindex="-1"></main>
+
+    <!-- Readable 2D Accessible Fallback / Low-Spec Grid (shown only when toggled or WebGL unavailable) -->
+    <section id="hq-2d-fallback" class="hq-2d-fallback" hidden aria-label="Accessible Employee Roster">
+      <div class="hq-2d-header">
+        <h2>AI Agent Headquarters — 2D Roster View</h2>
+        <button type="button" id="hq-return-3d-btn" class="btn btn-sm btn-primary">Return to 3D Office</button>
+      </div>
+      <div id="hq-2d-grid" class="hq-2d-grid"></div>
+    </section>
+
+    <!-- Minimal Floating Top Telemetry Bar -->
+    <header class="hq-topbar" aria-label="Company Headquarters Status">
+      <div class="hq-top-group">
+        <div class="hq-brand">
+          <span class="hq-brand-title">AI AGENT UNIVERSE</span>
+          <span class="hq-brand-sub">3D VIRTUAL HQ</span>
+        </div>
+        <button type="button" class="top-chip-btn" data-gov="errors" id="hq-sys-health">Health —</button>
+        <button type="button" class="top-chip-btn" id="hq-active-agents">Active: 0/0</button>
+        <button type="button" class="top-chip-btn" data-gov="live-execution" id="hq-running-wf">Workflows: 0</button>
+        <button type="button" class="top-chip-btn" data-gov="errors" id="hq-failed-tasks">Failed: 0</button>
+        <button type="button" class="top-chip-btn" data-gov="approvals" id="hq-pending-approvals">Approvals: 0</button>
+        <button type="button" class="top-chip-btn" data-gov="analytics" id="hq-today-spend">Today: $0.0000</button>
+        <button type="button" class="top-chip-btn" data-gov="settings" id="hq-workers-state">Workers: 0/0</button>
+        <span id="hq-sse-pill" class="top-chip">SSE —</span>
+      </div>
+
+      <div class="hq-top-group">
+        <span id="hq-admin-id" class="muted mono">Admin: —</span>
+        <button type="button" class="btn btn-xs" id="hq-console-btn">Ops Console</button>
+        <button type="button" class="btn btn-xs" id="hq-pause-all-btn">Pause Workflows</button>
+        <button type="button" class="btn btn-xs btn-danger" id="hq-estop-btn">Emergency Stop</button>
+      </div>
+    </header>
+
+    <!-- Live Agent Role Activity Strip (shows who is doing what in real time) -->
+    <section id="hq-live-strip" class="hq-live-strip" aria-label="Active Agents Live Status"></section>
+
+    <!-- Bottom-Left Collapsible Live Event Activity Feed -->
+    <aside id="hq-activity" class="hq-activity" aria-label="Command Center Activity Feed">
+      <div class="hq-activity-head">
+        <button type="button" id="hq-activity-toggle" class="hq-activity-toggle" aria-expanded="false">
+          Live Activity Feed (<span id="hq-activity-count">0</span>)
+        </button>
+        <span class="muted mono" id="hq-last-sync">—</span>
+      </div>
+      <div id="hq-activity-list" class="hq-activity-list" hidden></div>
+    </aside>
+
+    <!-- Compact Floating Bottom Navigation & Camera Toolbar -->
+    <div class="hq-toolbar" role="toolbar" aria-label="3D Office Controls">
+      <div class="hq-toolbar-row">
+        <button type="button" class="btn btn-xs active" data-cam="overview">Overview</button>
+        <button type="button" class="btn btn-xs" data-cam="fit">Fit Office</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button type="button" class="btn btn-xs" data-dept="research">Research</button>
+        <button type="button" class="btn btn-xs" data-dept="creative">Creative</button>
+        <button type="button" class="btn btn-xs" data-dept="production">Media Prod</button>
+        <button type="button" class="btn btn-xs" data-dept="distribution">Distribution</button>
+        <button type="button" class="btn btn-xs" data-dept="operations">Operations</button>
+      </div>
+
+      <div class="hq-toolbar-row">
+        <select id="hq-emp-search" class="input-xs" aria-label="Locate AI Employee in 3D">
+          <option value="">Locate Employee...</option>
+        </select>
+        <div class="btn-group">
+          <button type="button" class="btn btn-xs active" data-filter="all">All</button>
+          <button type="button" class="btn btn-xs" data-filter="active">Active</button>
+          <button type="button" class="btn btn-xs" data-filter="failed">Failed</button>
+        </div>
+        <select id="hq-dept-control" class="input-xs" aria-label="Pause or resume department">
+          <option value="">Dept Control...</option>
+        </select>
+        <select id="hq-quality-select" class="input-xs" aria-label="3D rendering quality">
+          <option value="high">3D: High</option>
+          <option value="balanced">3D: Balanced</option>
+          <option value="low">3D: Low</option>
+        </select>
+        <button type="button" class="btn btn-xs" id="hq-2d-toggle-btn">2D List</button>
+        <button type="button" class="btn btn-xs" id="hq-fullscreen-btn">Fullscreen</button>
+      </div>
+    </div>
+
+    <!-- Contextual Right-Side AI Employee Inspector Drawer -->
+    <aside id="hq-inspector" class="hq-inspector" hidden aria-label="Selected AI Employee Inspector"></aside>
+  </div>
+
+  <!-- Contextual Operations & Approvals Drawer Dialog (Approvals, Platforms, Analytics, Audit Logs, Settings) -->
+  <dialog id="hq-gov-dialog" class="gov-dialog" aria-labelledby="hq-gov-title">
+    <div class="gov-dialog-bar">
+      <div class="gov-dialog-tabs">
+        <strong id="hq-gov-title">Operations Console</strong>
+        <button type="button" class="btn btn-xs" data-gov-tab="approvals">Approvals</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="live-execution">Live Runs</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="platforms">Platforms</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="workflows">Workflows</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="analytics">Analytics &amp; Costs</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="errors">Errors</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="audit">Audit Logs</button>
+        <button type="button" class="btn btn-xs" data-gov-tab="settings">Settings</button>
+        <a class="btn btn-xs" href="/legacy.html" target="_blank" rel="noopener">Legacy Studio</a>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-xs">Close</button>
+      </form>
+    </div>
+    <div id="hq-gov-body" class="gov-dialog-body"></div>
+  </dialog>
+
+  <!-- Native Confirmation Dialog -->
+  <dialog id="ct-confirm-dialog" aria-labelledby="ct-dialog-title">
+    <h1 id="ct-dialog-title">Confirm Action</h1>
+    <p id="ct-dialog-message" class="muted"></p>
+    <form method="dialog" class="dialog-form">
+      <div id="ct-dialog-input-wrap" class="dialog-field" hidden>
+        <label id="ct-dialog-input-label" for="ct-dialog-input">Note</label>
+        <input id="ct-dialog-input" type="text" autocomplete="off" />
+      </div>
+      <div class="dialog-actions">
+        <button id="ct-dialog-cancel-btn" value="cancel" type="submit" class="btn btn-sm" autofocus>Cancel</button>
+        <button id="ct-dialog-confirm-btn" value="confirm" type="submit" class="btn btn-sm btn-primary">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Admin Token Sign-In Dialog -->
+  <dialog id="ct-auth-dialog" closedby="none" aria-labelledby="ct-auth-title">
+    <h1 id="ct-auth-title">Control Tower Admin Sign-In</h1>
+    <p class="muted">Enter your configured <code>CONTROL_TOWER_ADMIN_TOKEN</code> to enter AI Agent Universe HQ.</p>
+    <form id="ct-auth-form" class="dialog-form">
+      <div class="dialog-field">
+        <label for="ct-auth-token">Administrator Token</label>
+        <input id="ct-auth-token" type="password" required autocomplete="current-password" autofocus />
+      </div>
+      <p id="ct-auth-error" class="text-err"></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-sm btn-primary">Enter 3D Office HQ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/control-tower/app.js" type="module"></script>
+</body>
+</html>
